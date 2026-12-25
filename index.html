@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Client Shopping Website</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Arial;background:#fff8f1;color:#2b1220}header{padding:28px 20px;background:linear-gradient(135deg,#4a1025,#7a1f3d);color:#fff}h1{margin:0;font-size:34px}.sub{opacity:.9}.wrap{max-width:1000px;margin:auto;padding:18px}.cats{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}button{border:0;border-radius:999px;padding:10px 15px;background:#7a1f3d;color:#fff;cursor:pointer}button.alt{background:#f3d9a4;color:#4a1025}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}.card{background:#fff;border-radius:18px;padding:16px;box-shadow:0 8px 25px #0001}.emoji{font-size:42px}.price{font-weight:700;color:#7a1f3d}input,select,textarea{width:100%;padding:11px;margin:6px 0 12px;border:1px solid #ddd;border-radius:10px}.panel{background:#fff;border-radius:18px;padding:18px;margin:18px 0;box-shadow:0 8px 25px #0001}.hidden{display:none}.badge{background:#c9a227;color:#222;padding:3px 8px;border-radius:99px;font-size:12px}footer{padding:24px;text-align:center;color:#777}
+</style></head><body>
+<header><span class="badge">OPEN FOR ENQUIRIES</span><h1 id="shopName">Client Shopping Website</h1><p class="sub">Hijabs • Waist beads • Glasses • Hand henna designs</p><button class="alt" onclick="toggleBasket()">Basket (<span id="count">0</span>)</button> <button onclick="showAdmin()">Admin</button></header>
+<main class="wrap">
+<div class="cats" id="cats"></div><div class="grid" id="grid"></div>
+<section id="basket" class="panel hidden"><h2>Your basket / enquiry</h2><div id="items"></div><input id="custName" placeholder="Your name"><input id="custPhone" placeholder="Phone / WhatsApp"><textarea id="note" placeholder="Message, preferred date for henna, delivery note..."></textarea><button onclick="sendEnquiry()">Send enquiry</button><p id="sent"></p></section>
+<section id="admin" class="panel hidden"><h2>Admin</h2><div id="login"><input id="user" placeholder="Username" value="admin"><input id="pass" type="password" placeholder="Password"><button onclick="doLogin()">Sign in</button><p id="loginMsg"></p></div>
+<div id="adminTools" class="hidden"><h3>Add product / design</h3><input id="pName" placeholder="Product name"><select id="pCat"><option>Hijabs</option><option>Waist Beads</option><option>Glasses</option><option>Henna Designs</option></select><input id="pPrice" placeholder="Price e.g. ₦5,000"><textarea id="pDesc" placeholder="Description"></textarea><button onclick="addProduct()">Add to shop</button>
+<h3>Shop settings</h3><input id="sName" placeholder="Shop name"><input id="sWhats" placeholder="WhatsApp number"><button onclick="saveSettings()">Save settings</button>
+<h3>Enquiries</h3><div id="enquiries"></div><button class="alt" onclick="logout()">Sign out</button></div></section>
+</main><footer>Thank you for visiting our shop.</footer>
+<script>
+let products=[],basket=[],filter='All',enquiries=[],settings={};
+const cats=['All','Hijabs','Waist Beads','Glasses','Henna Designs'];
+async function api(body,admin){let r=await fetch('/api/store',{method:'POST',headers:{'Content-Type':'application/json',...(admin?{'x-admin-password':sessionStorage.adminPass}:{})},body:JSON.stringify(body)});if(!r.ok)throw await r.json();return r.json()}
+async function load(){let d=await (await fetch('/api/store')).json();products=d.products;settings=d.settings;render()}
+function render(){document.getElementById('cats').innerHTML=cats.map(c=>`<button class="${c==filter?'':'alt'}" onclick="filter='${c}';render()">${c}</button>`).join('');
+document.getElementById('grid').innerHTML=products.filter(p=>filter=='All'||p.cat==filter).map(p=>`<div class="card"><div class="emoji">${p.emoji||'🛍️'}</div><h3>${p.name}</h3><p>${p.desc||''}</p><p class="price">${p.price||''}</p><button onclick="addBasket(${products.indexOf(p)})">Add / Enquire</button> ${sessionStorage.adminPass?`<button class="alt" onclick="delProduct(${products.indexOf(p)})">Delete</button>`:''}</div>`).join('')||'<p>No products yet.</p>';
+document.getElementById('count').textContent=basket.length;document.getElementById('items').innerHTML=basket.map(x=>`<p>• ${x}</p>`).join('')||'<p>Basket is empty.</p>';
+if(settings.name)document.getElementById('shopName').textContent=settings.name;
+document.getElementById('enquiries').innerHTML=enquiries.map(x=>`<div class="card"><b>${x.name}</b> ${x.phone}<p>${(x.items||[]).join(', ')}</p><p>${x.note||''}</p><small>${new Date(x.date).toLocaleString()}</small></div>`).join('')||'<p>No enquiries yet.</p>';}
+function addBasket(i){basket.push(products[i].name);render();document.getElementById('basket').classList.remove('hidden')}
+function toggleBasket(){document.getElementById('basket').classList.toggle('hidden')}
+async function sendEnquiry(){await api({action:'enquiry',name:custName.value,phone:custPhone.value,items:basket,note:note.value});sent.textContent='Enquiry sent. Thank you! We will contact you.';basket=[];render()}
+function showAdmin(){admin.classList.toggle('hidden');if(sessionStorage.adminPass){login.classList.add('hidden');adminTools.classList.remove('hidden')}}
+async function doLogin(){try{sessionStorage.adminPass=pass.value;let d=await api({action:'login'},true);enquiries=d.enquiries;login.classList.add('hidden');adminTools.classList.remove('hidden');render()}catch(e){sessionStorage.removeItem('adminPass');loginMsg.textContent='Wrong username or password.'}}
+function logout(){sessionStorage.removeItem('adminPass');location.reload()}
+async function addProduct(){let d=await api({action:'add',product:{name:pName.value,cat:pCat.value,price:pPrice.value,desc:pDesc.value,emoji:'🛍️'}},true);products=d.products;render();alert('Added to shop')}
+async function delProduct(i){let d=await api({action:'delete',index:i},true);products=d.products;render()}
+async function saveSettings(){let d=await api({action:'settings',settings:{name:sName.value,whats:sWhats.value}},true);settings=d.settings;render();alert('Settings saved')}
+load();
+</script></body></html>
